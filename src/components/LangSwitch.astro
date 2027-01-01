@@ -1,0 +1,68 @@
+---
+// The language switch: a pill painted with the flag of the current language and a plain thumb on top.
+// The whole control is one link to the same page in the other language. The slide is a view transition:
+// pill and thumb have the same names on both pages, so the browser fades one flag into the other and moves the thumb.
+import type { Lang } from '../i18n';
+
+interface Props { lang: Lang; href: string; keepPlace?: boolean }
+const { lang, href, keepPlace = false } = Astro.props;
+const other = lang === 'it' ? 'en' : 'it';
+const label = other === 'en' ? 'English version' : 'Versione italiana';
+---
+
+<a class:list={['switch', `is-${lang}`]} href={href} hreflang={other} lang={other} aria-label={label} title={label} data-lang-switch={keepPlace ? 'keep' : ''}>
+  <svg class="flag" viewBox="0 0 60 30" preserveAspectRatio={lang === 'it' ? 'none' : 'xMidYMid slice'} aria-hidden="true">
+    {lang === 'it' ? (
+      <><path fill="#fff" d="M0 0h60v30H0z" /><path fill="#00924a" d="M0 0h20v30H0z" /><path fill="#d22b36" d="M40 0h20v30H40z" /></>
+    ) : (
+      <>
+        <path fill="#1b2f7a" d="M0 0h60v30H0z" />
+        <path stroke="#fff" stroke-width="6" d="M0 0l60 30M60 0 0 30" /><path stroke="#d22b36" stroke-width="2.4" d="M0 0l60 30M60 0 0 30" />
+        <path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60" /><path stroke="#d22b36" stroke-width="6" d="M30 0v30M0 15h60" />
+      </>
+    )}
+  </svg>
+  <span class="thumb"></span>
+</a>
+
+<style>
+  .switch {
+    --w: 78px; --h: 36px; --pad: 5px; --thumb: calc(var(--h) - 2 * var(--pad));
+    position: relative; display: block; flex: none; width: var(--w); height: var(--h); border-radius: 999px;
+    view-transition-name: lang-track;
+  }
+  /* Pressed, the knob sinks a little. */
+  .switch:active .thumb { scale: 0.92; }
+  /* A finger needs more room than the drawing. */
+  .switch::after { content: ''; position: absolute; inset: -6px -4px; }
+
+  .flag { display: block; width: 100%; height: 100%; max-width: none; border-radius: inherit; }
+  /* An outline in the text colour, so no band of the flag melts into a page of the same colour,
+     and an inner shadow: the flag is the bottom of the groove the knob runs in. */
+  .switch::before { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1.5px var(--fg, var(--ink)), inset 0 2px 4px rgb(0 0 0 / 0.45), inset 0 -1px 1px rgb(255 255 255 / 0.25); }
+
+  .thumb {
+    position: absolute; top: var(--pad); left: var(--pad); width: var(--thumb); height: var(--thumb); border-radius: 50%;
+    /* A white physical knob: lit from above, a bevelled rim, a shallow dish in the middle and a shadow on the flag. */
+    background:
+      radial-gradient(circle at 50% 50%, transparent 0 36%, rgb(0 0 0 / 0.1) 38%, transparent 44%),
+      radial-gradient(circle at 50% 50%, #f1f1f3 0 38%, transparent 39%),
+      linear-gradient(#fff 20%, #d3d3d9);
+    box-shadow:
+      inset 0 1px 1px #fff, inset 0 -1.5px 2px rgb(0 0 0 / 0.2),
+      0 0 0 0.5px rgb(0 0 0 / 0.35), 0 1px 1px rgb(0 0 0 / 0.35), 0 3px 5px rgb(0 0 0 / 0.45);
+    transition: scale 140ms var(--ease);
+    view-transition-name: lang-thumb;
+  }
+  .is-en .thumb { left: auto; right: var(--pad); }
+
+  /* The slide: a soft spring that goes just past its stop and settles. */
+  :global(::view-transition-group(lang-thumb)) {
+    animation-duration: 520ms;
+    animation-timing-function: linear(0, 0.06 6%, 0.24 13%, 0.62 27%, 0.87 38%, 1.01 49%, 1.045 58%, 1.035 70%, 1.008 86%, 1);
+  }
+  :global(::view-transition-old(lang-track)),
+  :global(::view-transition-new(lang-track)) { animation-duration: 420ms; }
+
+  @media (max-width: 440px) { .switch { --w: 62px; --h: 30px; --pad: 4px; } }
+</style>

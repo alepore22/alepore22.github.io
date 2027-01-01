@@ -36,4 +36,19 @@ const work = defineCollection({
     }),
 });
 
-export const collections = { work };
+// The English words of each project, in a file with the same name as the Italian one.
+// Everything else (cover, colours, date, tools, order) is taken from the Italian file.
+const workEn = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/work-en' }),
+  schema: z.object({
+    category: z.string(),
+    headline: z.string(),
+    summary: z.string(),
+    description: z.string().optional(),
+    role: z.string().optional(),
+    coverAlt: z.string(),
+    note: z.string().optional(),
+  }).strict(),
+});
+
+export const collections = { work, workEn };

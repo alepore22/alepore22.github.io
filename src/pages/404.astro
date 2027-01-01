@@ -5,12 +5,14 @@ import Base from '../layouts/Base.astro';
 const work = (await getCollection('work')).sort((a, b) => a.data.order - b.data.order);
 ---
 
-<Base title="Pagina non trovata · Angelo Lepore" description="Questa pagina non esiste. Ma i progetti sì." barTone="var(--lav)" footTone="var(--lav)">
+<Base translated={false} title="Pagina non trovata · Angelo Lepore" description="Questa pagina non esiste. Ma i progetti sì." barTone="var(--lav)" footTone="var(--lav)">
   <section class="lost" aria-labelledby="lost-title">
     <p class="display code">404</p>
     <h1 id="lost-title" class="display">These aren’t the pages you’re looking for.</h1>
     <p class="hand note">Questa pagina non esiste (o non esiste più)</p>
     <p class="lead">Nessun problema: torna alla <a href="/">home</a>, oppure scegli un progetto.</p>
+    <!-- GitHub Pages has a single 404 page for every address, so it speaks both languages. -->
+    <p class="lead" lang="en">This page doesn’t exist (or not any more). Go to the <a href="/en/">English home page</a>.</p>
     <ul class="list">
       {work.map((w) => (
         <li style={`--tile:${w.data.color};--tile-ink:${w.data.ink}`}>

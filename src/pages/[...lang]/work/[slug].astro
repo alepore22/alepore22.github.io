@@ -1,30 +1,37 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
-import Base from '../../layouts/Base.astro';
-import DemonSwarm from '../../components/DemonSwarm.astro';
-import { site } from '../../site';
-import { origin, person, personId } from '../../schema';
+import Base from '../../../layouts/Base.astro';
+import DemonSwarm from '../../../components/DemonSwarm.astro';
+import { site } from '../../../site';
+import { origin, person, personId } from '../../../schema';
+import { home, langRoutes, texts } from '../../../i18n';
+import { getWork } from '../../../work';
 
 export async function getStaticPaths() {
-  const work = (await getCollection('work')).sort((a, b) => a.data.order - b.data.order);
-  return work.map((entry, i) => {
-    const next = work[(i + 1) % work.length];
-    // Other projects to link at the bottom: the same family first, then the rest (the next one has its own band).
-    const others = work.filter((w) => w.id !== entry.id && w.id !== next.id);
-    const related = [...others.filter((w) => w.data.group === entry.data.group), ...others.filter((w) => w.data.group !== entry.data.group)];
-    return { params: { slug: entry.id }, props: { entry, next, related } };
-  });
+  const routes = await Promise.all(langRoutes.map(async ({ param, lang }) => {
+    const work = await getWork(lang);
+    return work.map((entry, i) => {
+      const next = work[(i + 1) % work.length];
+      // Other projects to link at the bottom: the same family first, then the rest (the next one has its own band).
+      const others = work.filter((w) => w.id !== entry.id && w.id !== next.id);
+      const related = [...others.filter((w) => w.data.group === entry.data.group), ...others.filter((w) => w.data.group !== entry.data.group)];
+      return { params: { lang: param, slug: entry.id }, props: { lang, entry, next, related } };
+    });
+  }));
+  return routes.flat();
 }
 
-const { entry, next, related } = Astro.props;
-const { Content } = await render(entry);
+const { lang, entry, next, related } = Astro.props;
+const t = texts[lang];
+const base = home(lang);
+const { Content } = await render(entry.entry);
 const d = entry.data;
 const n = next.data;
 
 // Social preview: the cover cropped to the 1200×630 shape that link previews use.
 const og = await getImage({ src: d.cover, width: 1200, height: 630, fit: 'cover', format: 'jpeg', quality: 80 });
-const url = `${origin}/work/${entry.id}/`;
+const url = `${origin}${base}work/${entry.id}/`;
 const [month, year] = d.date.split('.');
 const schema = {
   '@context': 'https://schema.org',
@@ -39,23 +46,25 @@ const schema = {
       url,
       image: new URL(og.src, origin).href,
       dateCreated: year && month ? `${year}-${month}` : undefined,
-      inLanguage: 'it-IT',
+      inLanguage: lang === 'en' ? 'en' : 'it-IT',
       creator: { '@id': personId },
       ...(d.behance ? { sameAs: [d.behance] } : {}),
     },
     {
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: site.name, item: `${origin}/` },
+        { '@type': 'ListItem', position: 1, name: site.name, item: `${origin}${base}` },
         { '@type': 'ListItem', position: 2, name: d.title, item: url },
       ],
     },
-    person,
+    person(lang),
   ],
 };
 ---
 
 <Base
+  lang={lang}
+  translated={entry.translated}
   title={`${d.title}, ${d.headline} · ${site.name}`}
   description={d.description ?? d.summary}
   image={og.src}
@@ -73,11 +82,11 @@ const schema = {
         <h1 class="display">{d.title}</h1>
         <p class="summary">{d.summary}</p>
         <dl class="facts">
-          <div><dt>Quando</dt><dd>{d.date}</dd></div>
-          <div><dt>Cosa</dt><dd>{d.category}</dd></div>
-          {d.role && <div><dt>Ruolo</dt><dd>{d.role}</dd></div>}
-          {d.with && <div><dt>Con</dt><dd>{d.with}</dd></div>}
-          {d.tools.length > 0 && <div><dt>Strumenti</dt><dd>{d.tools.join(', ')}</dd></div>}
+          <div><dt>{t.project.when}</dt><dd>{d.date}</dd></div>
+          <div><dt>{t.project.what}</dt><dd>{d.category}</dd></div>
+          {d.role && <div><dt>{t.project.role}</dt><dd>{d.role}</dd></div>}
+          {d.with && <div><dt>{t.project.with}</dt><dd>{d.with}</dd></div>}
+          {d.tools.length > 0 && <div><dt>{t.project.tools}</dt><dd>{d.tools.join(', ')}</dd></div>}
         </dl>
       </div>
       <figure class:list={['cover', { 'cover--video': d.video, 'cover--swarm': entry.id === 'demons' }]} transition:name={`media-${entry.id}`}>
@@ -93,24 +102,24 @@ const schema = {
 
     <div class="prose" data-reveal>
       <Content />
-      {d.behance && <p class="full"><a class="button" href={d.behance}>Vedi il progetto su Behance</a></p>}
+      {d.behance && <p class="full"><a class="button" href={d.behance}>{t.project.behance}</a></p>}
     </div>
 
     <nav class="more" aria-labelledby="more-title">
-      <h2 id="more-title" class="hand">Altri progetti</h2>
+      <h2 id="more-title" class="hand">{t.project.more}</h2>
       <ul>
         {related.map((w) => (
           <li style={`--tile:${w.data.color};--tile-ink:${w.data.ink}`}>
-            <a href={`/work/${w.id}/`}><span class="more-name">{w.data.title}</span> <span class="more-what">{w.data.headline}</span></a>
+            <a href={`${base}work/${w.id}/`}><span class="more-name">{w.data.title}</span> <span class="more-what">{w.data.headline}</span></a>
           </li>
         ))}
       </ul>
     </nav>
 
-    <nav class="next" aria-label="Progetto successivo" style={`--tile:${n.color};--tile-ink:${n.ink}`}>
-      <a href={`/work/${next.id}/`}>
+    <nav class="next" aria-label={t.project.next} style={`--tile:${n.color};--tile-ink:${n.ink}`}>
+      <a href={`${base}work/${next.id}/`}>
         <span class="next-text">
-          <span class="hand">Prossimo progetto</span>
+          <span class="hand">{t.project.next}</span>
           <span class="display next-title">{n.title}</span>
           <span class="next-summary">{n.summary}</span>
         </span>

@@ -2,8 +2,13 @@
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
 import { site } from '../site';
+import LangSwitch from '../components/LangSwitch.astro';
+import { home, texts, type Lang } from '../i18n';
 
 interface Props {
+  lang?: Lang;
+  /** Whether this same page exists in the other language. If not, the switch leads to the other home page. */
+  translated?: boolean;
   title?: string;
   description?: string;
   /** Colours of the navigation bar while it sits on the first section. */
@@ -21,15 +26,17 @@ interface Props {
   ogType?: 'website' | 'article';
 }
 
+const { lang = 'it', translated = true } = Astro.props;
+const t = texts[lang];
 const {
-  title = `${site.name}, ${site.role}`,
-  description = `${site.name}, ${site.role} a ${site.city}. App, UI/UX, grafica e illustrazione.`,
+  title = `${site.name}, ${site.role[lang]}`,
+  description = `${site.name}, ${t.whoWhere}. ${t.defaultDescription}`,
   barTone = 'var(--cream)',
   barInk = 'var(--ink)',
   footTone = 'var(--cream)',
   footInk = 'var(--ink)',
   current,
-  image = '/og.png',
+  image = lang === 'en' ? '/og-en.png' : '/og.png',
   schema,
   ogType = 'website',
 } = Astro.props;
@@ -37,26 +44,38 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(image, Astro.site);
 const year = new Date().getFullYear();
 const nav = [
-  { id: 'work', label: 'Progetti' },
-  { id: 'about', label: 'Chi sono' },
-  { id: 'contact', label: 'Contatti' },
+  { id: 'work', label: t.nav.work },
+  { id: 'about', label: t.nav.about },
+  { id: 'contact', label: t.nav.contact },
 ] as const;
+// The same page in both languages: "/work/taca/" and "/en/work/taca/".
+const itPath = Astro.url.pathname.replace(/^\/en\//, '/');
+const paths = { it: itPath, en: `/en${itPath}` };
+const other = lang === 'it' ? 'en' : 'it';
+const otherHref = translated ? paths[other] : home(other);
 ---
 
 <!doctype html>
-<html lang="it">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {translated && (
+      <>
+        <link rel="alternate" hreflang="it" href={new URL(paths.it, Astro.site)} />
+        <link rel="alternate" hreflang="en" href={new URL(paths.en, Astro.site)} />
+        <link rel="alternate" hreflang="x-default" href={new URL(paths.en, Astro.site)} />
+      </>
+    )}
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#aa80ff" />
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={site.name} />
-    <meta property="og:locale" content="it_IT" />
+    <meta property="og:locale" content={t.locale} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
@@ -72,14 +91,15 @@ const nav = [
     </script>
   </head>
   <body>
-    <a class="skip" href="#main">Vai al contenuto</a>
+    <a class="skip" href="#main">{t.skip}</a>
     <header class="bar" data-bar style={`--bar-bg:${barTone};--bar-ink:${barInk}`}>
-      <a class="wordmark display" href="/" aria-label={`${site.nickname}, home`}>{site.nickname}</a>
-      <nav aria-label="Principale">
+      <a class="wordmark display" href={home(lang)} aria-label={`${site.nickname}, home`}>{site.nickname}</a>
+      <nav aria-label={t.navLabel}>
         <ul>
           {nav.map((n) => (
-            <li><a href={`/#${n.id}`} data-nav={n.id} aria-current={current === n.id ? 'page' : undefined}>{n.label}</a></li>
+            <li><a href={`${home(lang)}#${n.id}`} data-nav={n.id} aria-current={current === n.id ? 'page' : undefined}>{n.label}</a></li>
           ))}
+          <li class="lang"><LangSwitch lang={lang} href={otherHref} keepPlace={translated} /></li>
         </ul>
       </nav>
     </header>
@@ -91,9 +111,9 @@ const nav = [
     <footer class="foot" style={`background:${footTone};color:${footInk}`}>
       <p>© {year} {site.name}</p>
       <ul>
-        {nav.map((n) => <li><a href={`/#${n.id}`}>{n.label}</a></li>)}
+        {nav.map((n) => <li><a href={`${home(lang)}#${n.id}`}>{n.label}</a></li>)}
       </ul>
-      <p class="foot-end"><a href="#main">Torna su</a></p>
+      <p class="foot-end"><a href="#main">{t.toTop}</a></p>
     </footer>
 
     <script>
@@ -128,6 +148,22 @@ const nav = [
 
       // The bar takes the page colour once it leaves the first section.
       const stick = () => document.querySelector('[data-bar]')?.classList.toggle('is-stuck', window.scrollY > 24);
+      // Changing language keeps the reader's place: the two pages have the same sections.
+      let place: number | null = null;
+      const height = () => document.documentElement.scrollHeight - window.innerHeight;
+      document.addEventListener('click', (ev) => {
+        const link = (ev.target as HTMLElement).closest<HTMLElement>('a');
+        if (link) place = link.dataset.langSwitch === 'keep' && height() > 0 ? window.scrollY / height() : null;
+      }, { capture: true });
+      document.addEventListener('astro:after-swap', () => {
+        if (place === null) return;
+        // Already read: no entrance animation the second time.
+        document.querySelectorAll('[data-reveal]').forEach((g) => g.classList.add('is-in'));
+        window.scrollTo({ top: place * height(), behavior: 'instant' });
+        stick();
+        place = null;
+      });
+
       window.addEventListener('scroll', stick, { passive: true });
       document.addEventListener('astro:page-load', setup);
     </script>
@@ -146,13 +182,15 @@ const nav = [
   .bar:global(.is-stuck) { --bg: var(--cream); --fg: var(--ink); padding-block: 12px; }
   .wordmark { font-size: 1.75rem; text-decoration: none; line-height: 1; transition: rotate 200ms var(--ease); }
   .wordmark:hover { rotate: -4deg; }
-  .bar ul { display: flex; gap: 6px; font-weight: 600; font-size: var(--step-small); }
-  .bar ul a {
+  .bar ul { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--step-small); }
+  .bar li:not(.lang) a {
     display: block; padding: 8px 14px; border-radius: 999px; text-decoration: none;
     transition: background-color 180ms var(--ease), color 180ms var(--ease);
   }
-  .bar ul a:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+  .bar li:not(.lang) a:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
   .bar ul a[aria-current] { background: var(--fg); color: var(--bg); }
+
+  .lang { margin-left: 8px; }
 
   .foot {
     display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px;
@@ -166,8 +204,27 @@ const nav = [
 
   @media (max-width: 720px) {
     .bar ul { gap: 0; }
-    .bar ul a { padding: 8px 10px; }
+    .bar li:not(.lang) a { padding: 8px 10px; }
     .foot { grid-template-columns: 1fr auto; }
     .foot ul { display: none; }
+  }
+  /* Phones: the three links and the language switch stay on one line. */
+  @media (max-width: 440px) {
+    .wordmark { font-size: 1.4rem; }
+    .bar ul { font-size: 0.875rem; }
+    .bar li:not(.lang) a { padding: 8px 6px; white-space: nowrap; }
+    .lang { margin-left: 4px; }
+  }
+  @media (max-width: 385px) {
+    .bar { padding-inline: 14px; }
+    .wordmark { font-size: 1.25rem; }
+    .bar ul { font-size: 0.8125rem; }
+    .bar li:not(.lang) a { padding-inline: 5px; }
+  }
+  @media (max-width: 340px) {
+    .bar { padding-inline: 10px; }
+    .wordmark { font-size: 1.1rem; }
+    .bar ul { font-size: 0.75rem; }
+    .bar li:not(.lang) a { padding-inline: 4px; }
   }
 </style>

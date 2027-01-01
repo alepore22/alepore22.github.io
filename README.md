@@ -22,6 +22,15 @@ npm run build    # output in dist/
    - `<div class="detti">` is used in Accìrete: copy it from there.
    - `<ul class="swatches">` shows a palette in real colours, one `<li style="--c:#7B3CF0;--t:#fff">Viola<span>#7B3CF0</span></li>` per colour (`--t` is the text colour, dark by default).
 
+4. For the English version, add a file with the same name in `src/content/work-en/`: `category`, `headline`, `summary`, `coverAlt`
+   (optional `description`, `role`, `note`) and the translated text. Cover, colours, date, tools and order come from the Italian file.
+   Until that file exists, the project stays out of the English site.
+
+## Languages
+
+Italian is at `/`, English at `/en/`, built from the same pages in `src/pages/[...lang]/`.
+Menus, home page texts and labels are in `src/i18n.ts`, Italian first and English below: change both.
+
 Name, email, city and social links live in `src/site.ts`; the structured data for search engines is built from them in `src/schema.ts`.
 The sitemap is generated at build time; `public/robots.txt` points to it.
 The previous hand-written site lives in the git history of `main`.

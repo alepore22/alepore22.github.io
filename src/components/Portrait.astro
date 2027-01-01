@@ -1,10 +1,12 @@
 ---
 // The self-portrait, traced to vector from the original drawing.
 // The eyes are separate paths so they can follow the visitor's pointer.
-import svg from '../assets/portrait.svg?raw';
+import drawing from '../assets/portrait.svg?raw';
+import { texts, type Lang } from '../i18n';
 
-interface Props { class?: string; live?: boolean }
-const { class: className, live = false } = Astro.props;
+interface Props { class?: string; live?: boolean; lang?: Lang }
+const { class: className, live = false, lang = 'it' } = Astro.props;
+const svg = drawing.replace(/(<title[^>]*>)[^<]*/, `$1${texts[lang].portrait}`);
 ---
 
 <div class:list={['portrait', className]} data-portrait={live ? '' : undefined} set:html={svg} />

@@ -2,8 +2,8 @@
 export const site = {
   name: 'Angelo Lepore',
   nickname: 'Angolo',
-  role: 'UI/UX designer e illustratore',
-  city: 'Napoli',
+  role: { it: 'UI/UX designer e illustratore', en: 'UI/UX designer and illustrator' },
+  city: { it: 'Napoli', en: 'Naples' },
   company: 'Unicorn Donkeys',
   season: 'Portfolio 25/26',
   // TODO: confirm the address you want public.

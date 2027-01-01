@@ -1,36 +1,35 @@
 ---
-import { getCollection } from 'astro:content';
 import { Image } from 'astro:assets';
-import Base from '../layouts/Base.astro';
-import Portrait from '../components/Portrait.astro';
-import Arrow from '../components/Arrow.astro';
-import DemonSwarm from '../components/DemonSwarm.astro';
-import { site } from '../site';
-import { person, website } from '../schema';
+import Base from '../../layouts/Base.astro';
+import Portrait from '../../components/Portrait.astro';
+import Arrow from '../../components/Arrow.astro';
+import DemonSwarm from '../../components/DemonSwarm.astro';
+import { site } from '../../site';
+import { person, website } from '../../schema';
+import { home, langRoutes, texts } from '../../i18n';
+import { getWork } from '../../work';
 
-const work = (await getCollection('work')).sort((a, b) => a.data.order - b.data.order);
-const numbers = ['zero', 'un', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci', 'undici', 'dodici'];
-const count = numbers[work.length] ?? String(work.length);
-const mail = `mailto:${site.email}?subject=${encodeURIComponent('Ciao Angelo')}`;
-const filters = [
-  { id: 'tutti', label: 'Tutti' },
-  { id: 'uiux', label: 'UI/UX' },
-  { id: 'grafica', label: 'Grafica e illustrazione' },
-  { id: 'app', label: 'App con Claude Code' },
-];
-const ticker = ['UI/UX design', 'Illustrazione', 'Grafica', 'App iOS', 'Napoli'];
+export const getStaticPaths = () => langRoutes.map(({ param, lang }) => ({ params: { lang: param }, props: { lang } }));
+
+const { lang } = Astro.props;
+const t = texts[lang];
+
+const work = await getWork(lang);
+const count = t.numbers[work.length] ?? String(work.length);
+const mail = `mailto:${site.email}?subject=${encodeURIComponent(t.mailSubject)}`;
 // Each half of the strip repeats the words until it is wider than any screen (one pass is about 1050px),
 // so the loop never shows an empty gap.
 const tickerRepeats = 4;
-const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
+const tickerHalf = Array.from({ length: tickerRepeats }, () => t.ticker).flat();
 ---
 
 <Base
-  title={`${site.name}, ${site.role} a ${site.city}`}
+  lang={lang}
+  title={`${site.name}, ${t.whoWhere}`}
   barTone="var(--lav)"
   footTone="var(--lav)"
-  description={`${site.name}, ${site.role} a ${site.city}. App iOS e macOS, grafica e illustrazione: ${count} progetti raccontati dall’idea al risultato.`}
-  schema={{ '@context': 'https://schema.org', '@graph': [person, website] }}
+  description={`${site.name}, ${t.whoWhere}. ${t.homeDescription(count)}`}
+  schema={{ '@context': 'https://schema.org', '@graph': [person(lang), website] }}
 >
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-text" data-reveal>
@@ -40,16 +39,16 @@ const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
       </p>
       <!-- The page title for search engines is who and where; "Hello There!" stays the big visual greeting. -->
       <div class="lead">
-        <h1 id="hero-title">Sono <strong>Angelo Lepore</strong>, {site.role} a {site.city}.</h1>{' '}
-        <p>Disegno per rendere le cose più chiare, più umane e, quando va bene, un po’ più felici.</p>
+        <h1 id="hero-title">{t.iAm} <strong>{site.name}</strong>, {t.whoWhere}.</h1>{' '}
+        <p>{t.lead}</p>
       </div>
       <p class="actions">
-        <a class="button" href="#work">Guarda i progetti</a>
-        <a class="text-link" href="#contact">Scrivimi</a>
+        <a class="button" href="#work">{t.seeWork}</a>
+        <a class="text-link" href="#contact">{t.write}</a>
       </p>
     </div>
     <div class="hero-portrait">
-      <Portrait live />
+      <Portrait live lang={lang} />
     </div>
   </section>
 
@@ -58,8 +57,8 @@ const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
     <div class="ticker-track">
       {[0, 1].map(() => (
         <ul>
-          {tickerHalf.map((t) => (
-            <li class="display">{t}<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c1 7 4 10 12 12-8 2-11 5-12 12-1-7-4-10-12-12 8-2 11-5 12-12z"/></svg></li>
+          {tickerHalf.map((word) => (
+            <li class="display">{word}<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c1 7 4 10 12 12-8 2-11 5-12 12-1-7-4-10-12-12 8-2 11-5 12-12z"/></svg></li>
           ))}
         </ul>
       ))}
@@ -69,14 +68,14 @@ const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
   <section id="work" class="work" aria-labelledby="work-title">
     <div class="work-head" data-reveal>
       <h2 id="work-title" class="display work-title">
-        Ecco <span class="lav">{count}</span> progetti che raccontano come lavoro
+        {t.workTitle[0]} <span class="lav">{count}</span> {t.workTitle[1]}
       </h2>
-      <p class="hand work-note">Spoiler: nessuno è perfetto,<br />ma tutti mi hanno lasciato qualcosa.</p>
+      <p class="hand work-note">{t.workNote[0]}<br />{t.workNote[1]}</p>
     </div>
 
-    <div class="filters" role="group" aria-label="Filtra i progetti" data-filters>
-      {filters.map((f, i) => (
-        <button type="button" data-group={f.id} aria-pressed={i === 0 ? 'true' : 'false'}>{f.label}</button>
+    <div class="filters" role="group" aria-label={t.filtersLabel} data-filters>
+      {Object.entries(t.filters).map(([id, label], i) => (
+        <button type="button" data-group={id} aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>
       ))}
     </div>
 
@@ -87,7 +86,7 @@ const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
           data-group={w.data.group}
           style={`--tile:${w.data.color};--tile-ink:${w.data.ink};view-transition-name:tile-${w.id}`}
         >
-          <a href={`/work/${w.id}/`}>
+          <a href={`${home(lang)}work/${w.id}/`}>
             <span class:list={['tile-pic', { 'tile-pic--video': w.data.video }]} transition:name={`media-${w.id}`}>
               {w.id === 'demons' ? (
                 <DemonSwarm />
@@ -120,24 +119,16 @@ const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
 
   <section id="about" class="about" aria-labelledby="about-title">
     <div class="about-pic" data-reveal>
-      <div class="about-frame"><Portrait live /></div>
+      <div class="about-frame"><Portrait live lang={lang} /></div>
       <p class="hand about-quote">Do or do not.<br />There is no try.</p>
     </div>
     <div class="about-text" data-reveal>
-      <h2 id="about-title" class="display about-title">Io sono Angelo</h2>
-      <p>
-        Per molti anche Lepo o Angolo, sono cresciuto tra matite e maratone di Star Wars.
-        Mi muovo tra UI/UX, grafica e illustrazione, cercando sempre quell’equilibrio magico tra
-        funzionalità e sorriso: perché se un design non ti fa dire “Uà”, allora non hai ancora finito il tuo lavoro.
-      </p>
-      <p>
-        Sono fermamente convinto che anche i progetti più seri abbiano bisogno di leggerezza.
-        Mi piace far ridere e raccontare attraverso forme e colori, senza troppe pose da “guru del design”.
-      </p>
+      <h2 id="about-title" class="display about-title">{t.aboutTitle}</h2>
+      {t.about.map((p) => <p>{p}</p>)}
       <dl class="facts">
-        <div><dt>Base</dt><dd>{site.city}</dd></div>
-        <div><dt>Lavoro con</dt><dd>{site.company}</dd></div>
-        <div><dt>Faccio</dt><dd>UI/UX, grafica, illustrazione e app</dd></div>
+        <div><dt>{t.facts.base}</dt><dd>{site.city[lang]}</dd></div>
+        <div><dt>{t.facts.with}</dt><dd>{site.company}</dd></div>
+        <div><dt>{t.facts.do}</dt><dd>{t.facts.doText}</dd></div>
       </dl>
     </div>
   </section>
@@ -149,18 +140,18 @@ const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
     </div>
     <ul class="contact-links" data-reveal>
       <li>
-        <p class="hand">Scrivimi qui</p>
+        <p class="hand">{t.contact.mail}</p>
         <Arrow down />
         <a href={mail}>{site.email.split('@')[0]}@<wbr />{site.email.split('@')[1]}</a>
-        <button type="button" class="copy" data-copy={site.email}>Copia l’indirizzo</button>
+        <button type="button" class="copy" data-copy={site.email} data-copied={t.copied}>{t.copy}</button>
       </li>
       <li>
-        <p class="hand">Qui per collegarti con me</p>
+        <p class="hand">{t.contact.linkedin}</p>
         <Arrow flip down />
         <a href={site.links.linkedin}>LinkedIn</a>
       </li>
       <li>
-        <p class="hand">Qui altre cose molto carine</p>
+        <p class="hand">{t.contact.behance}</p>
         <Arrow down />
         <a href={site.links.behance}>Behance</a>
       </li>
@@ -211,7 +202,7 @@ const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
       b.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(b.dataset.copy!);
-          b.textContent = 'Copiato!';
+          b.textContent = b.dataset.copied!;
         } catch {
           b.textContent = b.dataset.copy!;
         }
@@ -382,4 +373,6 @@ const tickerHalf = Array.from({ length: tickerRepeats }, () => ticker).flat();
     .bento .tile, .bento .tile-1 { grid-column: span 1; grid-row: auto; }
     .tile-pic { flex: none; aspect-ratio: 4 / 3; }
   }
+  /* The narrowest phones: title and category do not fit side by side. */
+  @media (max-width: 345px) { .tile-foot { grid-template-columns: 1fr; gap: 4px 0; } }
 </style>
